@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幼兒英文小老師</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <style>
+        body { 
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Microsoft JhengHei', sans-serif; 
+            background-color: #FFF9E3; 
+            text-align: center; 
+            padding: 15px; 
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .app-container { 
+            max-width: 800px; 
+            margin: 0 auto; 
+            background: white; 
+            border-radius: 40px; 
+            padding: 20px; 
+            border: 8px solid #FFD700; 
+            box-shadow: 0 10px 0 #F0C000; 
+        }
+        h1 { color: #FF8C00; font-size: 2em; margin: 10px 0; }
+        
+        /* 分類選單 */
+        .category-scroll {
+            display: flex;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding: 10px 0;
+            margin-bottom: 15px;
+            gap: 10px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .category-scroll::-webkit-scrollbar { display: none; }
+        
+        .cat-btn { 
+            padding: 10px 20px; 
+            border-radius: 20px; 
+            border: none; 
+            background: #3498db; 
+            color: white; 
+            cursor: pointer; 
+            font-size: 16px; 
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .cat-btn.active { background: #e74c3c; transform: scale(1.05); }
+
+        /* 主挑戰區 */
+        .challenge-box { 
+            background: #F0F8FF; 
+            border-radius: 30px; 
+            padding: 25px; 
+            margin: 10px 0; 
+        }
+        #visual-hint { font-size: 100px; margin: 10px 0; display: block; }
+        #sentence-text { 
+            font-size: 28px; 
+            font-weight: bold; 
+            color: #333; 
+            margin-bottom: 20px; 
+            min-height: 40px;
+        }
+
+        /* 按鈕區 */
+        .control-btns { display: flex; justify-content: center; gap: 25px; }
+        .round-btn { 
+            width: 85px; 
+            height: 85px; 
+            border-radius: 50%; 
+            border: none; 
+            cursor: pointer; 
+            font-size: 35px; 
+            color: white; 
+            box-shadow: 0 6px 0 #BBB; 
+            transition: 0.1s; 
+        }
+        #listen-btn { background: #9b59b6; box-shadow: 0 6px 0 #8e44ad; }
+        #mic-btn { background: #e67e22; box-shadow: 0 6px 0 #d35400; }
+        .round-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        #feedback { font-size: 30px; height: 50px; margin-top: 15px; color: #f1c40f; font-weight: bold; }
+        
+        .nav-btn {
+            margin-top: 15px;
+            padding: 15px 40px;
+            border-radius: 30px;
+            border: none;
+            background: #2ecc71;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #27ae60;
+        }
+        .nav-btn:active { transform: translateY(3px); box-shadow: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>🦁 英文小老師</h1>
+    
+    <div class="category-scroll" id="menu"></div>
+
+    <div class="challenge-box">
+        <div id="visual-hint">✨</div>
+        <div id="sentence-text">點選上方開始練習</div>
+        
+        <div class="control-btns">
+            <button class="round-btn" id="listen-btn" onclick="playAudio()">👂</button>
+            <button class="round-btn" id="mic-btn" onclick="startMic()">🎤</button>
+        </div>
+        
+        <div id="feedback"></div>
+    </div>
+    
+    <button class="nav-btn" onclick="nextQuestion()">下一題 ➡️</button>
+</div>
+
+<script>
+    // 100 句完整的幼兒園生活語料庫
+    const library = {
+        "問候": [
+            {t: "Good morning", e: "☀️"}, {t: "Hello teacher", e: "👩‍🏫"}, {t: "How are you", e: "😊"},
+            {t: "I am happy", e: "🎉"}, {t: "Thank you", e: "🙏"}, {t: "You are welcome", e: "🤝"},
+            {t: "See you later", e: "👋"}, {t: "Bye bye", e: "🙋"}, {t: "Hug me please", e: "🤗"}, {t: "High five", e: "✋"}
+        ],
+        "洗手": [
+            {t: "Wash your hands", e: "🧼"}, {t: "Use the soap", e: "🫧"}, {t: "Scrub scrub scrub", e: "🖐️"},
+            {t: "Rinse with water", e: "🚰"}, {t: "Dry your hands", e: "🙌"}, {t: "Use a paper towel", e: "🧻"},
+            {t: "Put it in the bin", e: "🗑️"}, {t: "Cover your mouth", e: "🤭"}, {t: "Blow your nose", e: "🤧"}, {t: "Don't touch your face", e: "🚫"}
+        ],
+        "上廁所": [
+            {t: "I need to pee", e: "🚽"}, {t: "Go to the toilet", e: "🏃"}, {t: "Pull down your pants", e: "👖"},
+            {t: "Sit on the potty", e: "👶"}, {t: "Use the toilet paper", e: "🧻"}, {t: "Pull up your pants", e: "🆙"},
+            {t: "Flush the toilet", e: "🌊"}, {t: "Bye bye pee pee", e: "👋"}, {t: "Close the lid", e: "🔒"}, {t: "All clean", e: "✨"}
+        ],
+        "用餐": [
+            {t: "I am hungry", e: "😋"}, {t: "I am thirsty", e: "🥛"}, {t: "Drink some water", e: "💧"},
+            {t: "Sip sip sip", e: "🥤"}, {t: "It is yummy", e: "🍝"}, {t: "Eat your broccoli", e: "🥦"},
+            {t: "No more thank you", e: "🙅"}, {t: "Clean the table", e: "🧽"}, {t: "Put the bowl away", e: "🥣"}, {t: "Sit nicely please", e: "🪑"}
+        ],
+        "排隊": [
+            {t: "Circle time", e: "⭕"}, {t: "Make a circle", e: "🤝"}, {t: "Line up please", e: "🚶"},
+            {t: "Hands on hips", e: "👐"}, {t: "Quiet please", e: "🤫"}, {t: "Listen to me", e: "👂"},
+            {t: "Walking feet", e: "👣"}, {t: "Put on your shoes", e: "👟"}, {t: "Zip up your jacket", e: "🧥"}, {t: "Put on your backpack", e: "🎒"}
+        ],
+        "健康": [
+            {t: "Open your mouth", e: "😮"}, {t: "Say Ah", e: "🗣️"}, {t: "Take your medicine", e: "🥄"},
+            {t: "It tastes sweet", e: "🍭"}, {t: "It tastes yucky", e: "😝"}, {t: "Drink some water", e: "🥛"},
+            {t: "Take a rest", e: "🛌"}, {t: "I feel sick", e: "🤒"}, {t: "My tummy hurts", e: "😣"}, {t: "Brave girl", e: "💪"}
+        ],
+        "顏色": [
+            {t: "Red apple", e: "🍎"}, {t: "Blue sky", e: "☁️"}, {t: "Yellow sun", e: "☀️"},
+            {t: "Green grass", e: "🌱"}, {t: "Pink flower", e: "🌸"}, {t: "Purple grape", e: "🍇"},
+            {t: "Orange orange", e: "🍊"}, {t: "A big circle", e: "🔵"}, {t: "A small star", e: "⭐"}, {t: "I like blue", e: "💙"}
+        ],
+        "學習區": [
+            {t: "Let's play blocks", e: "🧱"}, {t: "Build a tower", e: "🗼"}, {t: "Oh it fell down", e: "💥"},
+            {t: "Read a book", e: "📖"}, {t: "Turn the page", e: "📄"}, {t: "Hold a crayon", e: "🖍️"},
+            {t: "Draw a house", e: "🏠"}, {t: "Cut the paper", e: "✂️"}, {t: "Paste the star", e: "🌟"}, {t: "It is so pretty", e: "💖"}
+        ],
+        "整理": [
+            {t: "Clean up clean up", e: "🧹"}, {t: "Put it back", e: "🔙"}, {t: "On the shelf", e: "🪜"},
+            {t: "In the box", e: "📦"}, {t: "Help each other", e: "👫"}, {t: "Good job cleaning", e: "🌟"},
+            {t: "Find the matching one", e: "🧩"}, {t: "Pick up the toys", e: "🧸"}, {t: "Close the box", e: "🔒"}, {t: "Everything is neat", e: "✨"}
+        ],
+        "回家": [
+            {t: "Mommy is here", e: "👩"}, {t: "Daddy is here", e: "👨"}, {t: "Give me a hug", e: "🫂"},
+            {t: "I had fun today", e: "🎈"}, {t: "I am sleepy", e: "😴"}, {t: "Nap time please", e: "💤"},
+            {t: "Wake up", e: "⏰"}, {t: "Be careful", e: "⚠️"}, {t: "Don't worry", e: "🌈"}, {t: "I love school", e: "🏫"}
+        ]
+    };
+
+    let currentCat = "問候";
+    let currentIdx = 0;
+
+    function initMenu() {
+        const menu = document.getElementById('menu');
+        Object.keys(library).forEach(cat => {
+            const btn = document.createElement('button');
+            btn.className = 'cat-btn';
+            btn.innerText = cat;
+            btn.onclick = () => { 
+                currentCat = cat; 
+                currentIdx = 0; 
+                updateUI();
+                document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            };
+            menu.appendChild(btn);
+        });
+        menu.firstChild.classList.add('active');
+    }
+
+    function updateUI() {
+        const item = library[currentCat][currentIdx];
+        document.getElementById('visual-hint').innerText = item.e;
+        document.getElementById('sentence-text').innerText = item.t;
+        document.getElementById('feedback').innerText = "";
+    }
+
+    function playAudio() {
+        const utter = new SpeechSynthesisUtterance(library[currentCat][currentIdx].t);
+        utter.lang = 'en-US';
+        utter.rate = 0.7;
+        window.speechSynthesis.speak(utter);
+    }
+
+    function startMic() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            alert("此瀏覽器不支援語音辨識，請換 Chrome。");
+            return;
+        }
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.start();
+        document.getElementById('feedback').innerText = "👂 老師正在聽...";
+        
+        recognition.onresult = (e) => {
+            const spoken = e.results[0][0].transcript.toLowerCase();
+            const target = library[currentCat][currentIdx].t.toLowerCase();
+            
+            // 幼兒友善比對：只要有對到單字就給星
+            const isMatch = target.split(' ').some(word => word.length > 2 && spoken.includes(word));
+            
+            if (isMatch) {
+                document.getElementById('feedback').innerHTML = "⭐⭐⭐ 太棒了！";
+                const congrats = new SpeechSynthesisUtterance("Great job!");
+                congrats.lang = 'en-US';
+                window.speechSynthesis.speak(congrats);
+            } else {
+                document.getElementById('feedback').innerText = "再試一次喔！🌈";
+            }
+        };
+    }
+
+    function nextQuestion() {
+        currentIdx = (currentIdx + 1) % library[currentCat].length;
+        updateUI();
+    }
+
+    initMenu();
+    updateUI();
+</script>
+
+</body>
+</html>
